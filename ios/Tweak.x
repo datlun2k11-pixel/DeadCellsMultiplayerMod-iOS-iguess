@@ -3,7 +3,9 @@
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 
-#ifndef COOP_STANDALONE
+#ifdef COOP_STANDALONE
+#import "dobby.h"
+#else
 #import <substrate.h>
 #endif
 
@@ -32,6 +34,16 @@ static void coop_log(NSString *line) {
 
 // ==== hooks ====
 
+#ifdef COOP_STANDALONE
+static bool coop_hook(void *target, void *replacement, void **orig) {
+    return DobbyHook(target, replacement, orig) == 0;
+}
+#else
+static bool coop_hook(void *target, void *replacement, void **orig) {
+    return MSHookFunction(target, replacement, orig) == MS_STATUS_SUCCESS;
+}
+#endif
+
 // dispatcher(void *self, void *args) — args: {name_ptr(+8), name_len(+0x10), ...}
 static void (*orig_methodDispatcher)(void *self, void *args);
 static void hook_methodDispatcher(void *self, void *args) {
@@ -57,22 +69,15 @@ static void hook_methodDispatcher(void *self, void *args) {
 }
 
 static void hookGameImage(intptr_t slide) {
-#ifdef COOP_STANDALONE
-    // standalone: cần Dobby vendor — TODO Phase 2; tham chiếu để -Werror khỏi báo unused
-    g_gameSlide = slide;
-    g_gameFound = true;
-    (void)kMethodDispatcherOffset;
-    (void)hook_methodDispatcher;
-    (void)orig_methodDispatcher;
-    coop_log(@"[coop] standalone mode: hook chưa cài (cần Dobby)\n");
-#else
     g_gameSlide = slide;
     g_gameFound = true;
     void *disp = (void *)(slide + kMethodDispatcherOffset);
-    MSHookFunction(disp, (void *)hook_methodDispatcher, (void **)&orig_methodDispatcher);
-    coop_log([NSString stringWithFormat:@"[coop] hooked dispatcher @%p (offset 0x%lx)\n",
-              disp, (unsigned long)kMethodDispatcherOffset]);
-#endif
+    if (coop_hook(disp, (void *)hook_methodDispatcher, (void **)&orig_methodDispatcher)) {
+        coop_log([NSString stringWithFormat:@"[coop] hooked dispatcher @%p (offset 0x%lx)\n",
+                  disp, (unsigned long)kMethodDispatcherOffset]);
+    } else {
+        coop_log([NSString stringWithFormat:@"[coop] hook FAILED @%p\n", disp]);
+    }
 }
 
 %ctor {
