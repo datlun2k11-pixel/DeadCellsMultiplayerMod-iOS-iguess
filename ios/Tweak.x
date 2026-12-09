@@ -11,9 +11,8 @@
 // FUN_100e1d3c0: dynamic method dispatcher (interactive entities) — so sánh tên
 // method (L"init"/L"kill"/L"open"/L"rocks"...) rồi gọi implementation thật.
 // Hook để log mọi dynamic call → dữ liệu chọn hook điểm gameplay tiếp theo.
+// (FUN_10003b220 @0x3B220 = registry toàn bộ field name — chưa cần hook)
 static const uintptr_t kMethodDispatcherOffset = 0xE1D3C0;
-// FUN_10003b220: registry toàn bộ field name (L"...") — chạy 1 lần lúc boot.
-static const uintptr_t kNameRegistryOffset = 0x3B220;
 
 static intptr_t g_gameSlide = 0;
 static bool g_gameFound = false;
