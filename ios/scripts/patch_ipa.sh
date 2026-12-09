@@ -42,6 +42,9 @@ sign_adhoc "$APP/$EXEC_NAME"
 # Chuẩn bị sẵn cho Phase multiplayer (iOS 14+ yêu cầu khai báo mạng LAN)
 plutil -replace NSLocalNetworkUsageDescription \
   -string "Kết nối mạng LAN để chơi co-op" "$APP/Info.plist"
+# Cho phép xem Documents của game (log tweak) qua Files app / Finder
+plutil -replace UIFileSharingEnabled -bool true "$APP/Info.plist"
+plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$APP/Info.plist"
 
 cd "$WORK"
 rm -f "$OUT"

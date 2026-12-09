@@ -24,7 +24,23 @@
     intptr_t slide = (intptr_t)_dyld_get_image_vmaddr_slide(0);
     Dl_info info;
     dladdr(base, &info);
-    NSLog(@"[DeadCellsCoop] loaded, base=%p slide=0x%lx exec=%s",
-          base, (unsigned long)slide,
-          info.dli_fname ? info.dli_fname : "?");
+    NSString *line = [NSString stringWithFormat:
+        @"[DeadCellsCoop] %@ loaded, base=%p slide=0x%lx exec=%s\n",
+        [NSDate date], base, (unsigned long)slide,
+        info.dli_fname ? info.dli_fname : "?"];
+    NSLog(@"%@", line);
+
+    // file log, xem qua Files app / Finder (UIFileSharingEnabled do patch_ipa.sh bật)
+    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                              withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *path = [dir stringByAppendingPathComponent:@"DeadCellsCoop.log"];
+    NSFileHandle *fh = [NSFileHandle fileHandleForUpdatingAtPath:path];
+    if (fh) {
+        [fh seekToEndOfFile];
+        [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+        [fh closeFile];
+    } else {
+        [line writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    }
 }
