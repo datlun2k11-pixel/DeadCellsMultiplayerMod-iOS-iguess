@@ -69,10 +69,11 @@ static void hook_methodDispatcher(void *self, void *args) {
     orig_methodDispatcher(self, args);
 }
 
-static void hookGameImage(intptr_t slide) {
+static void hookGameImage(void *mh, intptr_t slide) {
     g_gameSlide = slide;
     g_gameFound = true;
-    void *disp = (void *)(slide + kMethodDispatcherOffset);
+    // runtime addr = vmaddr + slide; mh (mach header) chính là vmaddr+slide
+    void *disp = (void *)((char *)mh + kMethodDispatcherOffset);
     if (coop_hook(disp, (void *)hook_methodDispatcher, (void **)&orig_methodDispatcher)) {
         coop_log([NSString stringWithFormat:@"[coop] hooked dispatcher @%p (offset 0x%lx)\n",
                   disp, (unsigned long)kMethodDispatcherOffset]);
@@ -96,7 +97,7 @@ static void hookGameImage(intptr_t slide) {
         // xác nhận là Mach-O thật (không phải resource trùng tên)
         uint32_t magic = *(uint32_t *)base;
         if (magic == MH_MAGIC_64 || magic == MH_CIGAM_64) {
-            hookGameImage(slide);
+            hookGameImage(base, slide);
         }
     }
 }
