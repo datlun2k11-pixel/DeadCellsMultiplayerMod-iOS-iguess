@@ -1,0 +1,51 @@
+### en.Hero string@21690982
+sites: 3 data-window member funcs: 0
+  ref from 16926080
+  ref from 24544856
+  ref from 26406104
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/en_Hero
+
+### level.Mob string@21734546
+sites: 2 data-window member funcs: 0
+  ref from 16992248
+  ref from 26492840
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/level_Mob
+
+### tool.Weapon string@21763264
+sites: 1 data-window member funcs: 0
+  ref from 17059020
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/tool_Weapon
+
+### tool.WeaponSkill string@21763328
+sites: 2 data-window member funcs: 0
+  ref from 17059084
+  ref from 26143080
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/tool_WeaponSkill
+
+### level.LevelGen string@21734282
+sites: 2 data-window member funcs: 0
+  ref from 16987404
+  ref from 26620712
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/level_LevelGen
+
+### level.Level: string not found
+### boot.Boot: string not found
+### tool.HeroManager string@21761988
+sites: 1 data-window member funcs: 0
+  ref from 17056512
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/tool_HeroManager
+
+### en.MobDead: string not found
+### level.MobPlatform string@21734756
+sites: 2 data-window member funcs: 0
+  ref from 16992908
+  ref from 25867960
+
+decompiled 0 into /Users/dat/deadcells-coop-ios/notes/decomp/level_MobPlatform
+

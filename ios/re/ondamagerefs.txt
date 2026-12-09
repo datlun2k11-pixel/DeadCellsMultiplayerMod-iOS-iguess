@@ -1,0 +1,13 @@
+### "onDamage" @21252934
+  PARAM from 262704 in FUN_10003b220 @242208
+  DATA from 28084848 in ?
+
+### "onDie" @21252982
+  PARAM from 262728 in FUN_10003b220 @242208
+  DATA from 28284272 in ?
+  DATA from 26468888 in ?
+
+### "lastReceivedAtkSource" @21562650
+  PARAM from 405024 in FUN_10003b220 @242208
+  DATA from 28435456 in ?
+
