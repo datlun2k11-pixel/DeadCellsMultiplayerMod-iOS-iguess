@@ -2,6 +2,9 @@
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
+#import <sys/stat.h>
+#import <stdarg.h>
+#import <stdio.h>
 
 #ifdef COOP_STANDALONE
 #import "dobby.h"
@@ -21,15 +24,32 @@ static bool g_gameFound = false;
 
 static void coop_log(NSString *line) {
     NSLog(@"%@", line);
+    coop_logf("%s\n", line.UTF8String);
+}
 
-    // file log, xem qua Files app / Finder (UIFileSharingEnabled do patch_ipa.sh bật)
-    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
-    [[NSFileManager defaultManager] createDirectoryAtPath:dir
-                              withIntermediateDirectories:YES attributes:nil error:NULL];
-    NSString *path = [dir stringByAppendingPathComponent:@"DeadCellsCoop.log"];
-    NSString *cur = [[NSString alloc] initWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
-    NSString *next = cur ? [cur stringByAppendingString:line] : line;
-    [next writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+// append-only, dùng được cả trong hot path (không NSLog, không đọc lại file)
+static void coop_logf(const char *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
+static void coop_logf(const char *fmt, ...) {
+    char msg[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+    static char path[512] = {0};
+    if (!path[0]) {
+        snprintf(path, sizeof(path), "%s/Documents/DeadCellsCoop.log", getenv("HOME") ?: "/tmp");
+        FILE *probe = fopen(path, "a"); // tạo cùng thư mục Documents nếu chưa có
+        if (!probe) {
+            mkdir(NSHomeDirectory().UTF8String, 0755);
+            char dirbuf[512];
+            snprintf(dirbuf, sizeof(dirbuf), "%s/Documents", getenv("HOME") ?: "/tmp");
+            mkdir(dirbuf, 0755);
+            probe = fopen(path, "a");
+        }
+        if (probe) fclose(probe);
+    }
+    FILE *f = fopen(path, "a");
+    if (f) { fputs(msg, f); fclose(f); }
 }
 
 // ==== hooks ====
@@ -47,24 +67,56 @@ static bool coop_hook(void *target, void *replacement, void **orig) {
 
 // dispatcher(void *self, void *args) — args: {name_ptr(+8), name_len(+0x10), ...}
 static void (*orig_methodDispatcher)(void *self, void *args);
+
+// đếm gọi theo tên method; log lần đầu mỗi tên, tổng count định kỳ
+static NSMutableDictionary<NSString *, NSNumber *> *g_methodCounts = nil;
+static dispatch_queue_t g_countQueue = nil;
+static unsigned long long g_totalDispatch = 0;
+static unsigned long long g_lastLogged = 0;
+
 static void hook_methodDispatcher(void *self, void *args) {
-    NSString *info = @"";
+    const char *utf8 = "<nil>";
+    char buf[64];
     @try {
         if (args) {
             void *namePtr = *(void **)((char *)args + 8);
             int nameLen = *(int *)((char *)args + 0x10);
-            if (namePtr && nameLen > 0 && nameLen < 64) {
-                NSString *m = [[NSString alloc]
-                    initWithBytes:namePtr length:nameLen * 2
-                         encoding:NSUTF16LittleEndianStringEncoding];
-                info = m ?: @"?";
+            if (namePtr && nameLen > 0 && nameLen < 32) {
+                // UTF-16LE, ASCII nhanh: đủ cho tên method
+                unsigned short *u = (unsigned short *)namePtr;
+                int n = 0;
+                for (; n < nameLen && n < 60; n++) {
+                    buf[n] = (char)(u[n] & 0xFF);
+                    if (u[n] > 0x7E) { buf[n] = '?'; }
+                }
+                buf[n] = 0;
+                utf8 = buf;
             }
         }
-    } @catch (NSException *e) { info = @"<exc>"; }
-    if (![info isEqualToString:@"update"] && ![info isEqualToString:@"fixedUpdate"]) {
-        // update/fixedUpdate quá dày — chỉ log các call khác
-        coop_log([NSString stringWithFormat:@"[coop] dispatch self=%p method=%@\n",
-                  self, info]);
+    } @catch (NSException *e) { utf8 = "<exc>"; }
+
+    static __thread int in_hook = 0; // đề phòng re-entry do log gây dispatch
+    if (!in_hook) {
+        in_hook = 1;
+        bool skip = (strcmp(utf8, "update") == 0 || strcmp(utf8, "fixedUpdate") == 0);
+        if (!skip) {
+            g_totalDispatch++;
+            dispatch_async(g_countQueue, ^{
+                NSString *key = @(utf8);
+                g_methodCounts[key] = @([g_methodCounts[key] unsignedLongLongValue] + 1);
+                if (g_totalDispatch - g_lastLogged >= 100) {
+                    g_lastLogged = g_totalDispatch;
+                    NSMutableString *line = [NSMutableString string];
+                    [line appendFormat:@"[coop] dispatch total=%llu:", g_totalDispatch];
+                    [g_methodCounts enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSNumber *v, BOOL *stop) {
+                        [line appendFormat:@" %@=%llu", k, v.unsignedLongLongValue];
+                    }];
+                    [line appendString:@"\n"];
+                    coop_logf("%s\n", line.UTF8String);
+                }
+            });
+        }
+        in_hook = 0;
     }
     orig_methodDispatcher(self, args);
 }
@@ -83,6 +135,8 @@ static void hookGameImage(void *mh, intptr_t slide) {
 }
 
 %ctor {
+    g_methodCounts = [NSMutableDictionary new];
+    g_countQueue = dispatch_queue_create("coop.count", DISPATCH_QUEUE_SERIAL);
     // quét toàn bộ images — khi chạy qua LiveContainer, image 0 là host, không phải game
     uint32_t n = _dyld_image_count();
     coop_log([NSString stringWithFormat:@"[DeadCellsCoop] %@ ctor, %u images\n",
