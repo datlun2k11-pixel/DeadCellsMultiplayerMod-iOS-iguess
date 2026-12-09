@@ -46,18 +46,3 @@ static void coop_log(NSString *line) {
                   i, name, base, (unsigned long)slide]);
     }
 }
-
-    // file log, xem qua Files app / Finder (UIFileSharingEnabled do patch_ipa.sh bật)
-    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
-    [[NSFileManager defaultManager] createDirectoryAtPath:dir
-                              withIntermediateDirectories:YES attributes:nil error:NULL];
-    NSString *path = [dir stringByAppendingPathComponent:@"DeadCellsCoop.log"];
-    NSFileHandle *fh = [NSFileHandle fileHandleForUpdatingAtPath:path];
-    if (fh) {
-        [fh seekToEndOfFile];
-        [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
-        [fh closeFile];
-    } else {
-        [line writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    }
-}
