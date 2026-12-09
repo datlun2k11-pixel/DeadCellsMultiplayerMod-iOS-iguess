@@ -3,8 +3,10 @@ name: Build
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["ios/**", ".github/workflows/ios-build.yml"]
   pull_request:
     branches: [main]
+    paths-ignore: ["ios/**"]
   workflow_dispatch:
 
 jobs:
