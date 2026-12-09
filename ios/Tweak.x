@@ -22,13 +22,13 @@ static const uintptr_t kMethodDispatcherOffset = 0xE1D3C0;
 static intptr_t g_gameSlide = 0;
 static bool g_gameFound = false;
 
+// append-only, dùng được cả trong hot path (không NSLog, không đọc lại file)
+static void coop_logf(const char *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
+
 static void coop_log(NSString *line) {
     NSLog(@"%@", line);
     coop_logf("%s\n", line.UTF8String);
 }
-
-// append-only, dùng được cả trong hot path (không NSLog, không đọc lại file)
-static void coop_logf(const char *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
 static void coop_logf(const char *fmt, ...) {
     char msg[512];
     va_list ap;
