@@ -27,8 +27,7 @@ jobs:
         env:
           THEOS: /home/runner/theos
         run: |
-          sudo -E bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-          sudo chown -R $(id -un):$(id -gn) /home/runner/theos
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
 
       - name: Build .deb (jailbreak)
         run: make package FINALPACKAGE=1
