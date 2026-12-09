@@ -58,7 +58,12 @@ static void hook_methodDispatcher(void *self, void *args) {
 
 static void hookGameImage(intptr_t slide) {
 #ifdef COOP_STANDALONE
-    // standalone: cần Dobby vendor — TODO Phase 2
+    // standalone: cần Dobby vendor — TODO Phase 2; tham chiếu để -Werror khỏi báo unused
+    g_gameSlide = slide;
+    g_gameFound = true;
+    (void)kMethodDispatcherOffset;
+    (void)hook_methodDispatcher;
+    (void)orig_methodDispatcher;
     coop_log(@"[coop] standalone mode: hook chưa cài (cần Dobby)\n");
 #else
     g_gameSlide = slide;
