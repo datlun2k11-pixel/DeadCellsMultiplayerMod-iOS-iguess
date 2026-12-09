@@ -4,9 +4,10 @@
 # Dùng: ./patch_ipa.sh <game.ipa> <DeadCellsCoop.dylib> [output.ipa]
 set -euo pipefail
 
-IPA="$1"
-DYLIB="$2"
+IPA="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+DYLIB="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 OUT="${3:-DeadCells-patched.ipa}"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -28,14 +29,21 @@ fi
   "@executable_path/Frameworks/$(basename "$DYLIB")" "$APP/$EXEC_NAME"
 
 # fake-sign (TrollStore chấp nhận ad-hoc; AltStore/Sideloadly sẽ re-sign lại)
-ldid -S "$APP/Frameworks/$(basename "$DYLIB")"
-ldid -S "$APP/$EXEC_NAME"
+sign_adhoc() {
+  if command -v ldid >/dev/null 2>&1; then
+    ldid -S "$1"
+  else
+    codesign -f -s - --preserve-metadata=entitlements,requirements "$1"
+  fi
+}
+sign_adhoc "$APP/Frameworks/$(basename "$DYLIB")"
+sign_adhoc "$APP/$EXEC_NAME"
 
 # Chuẩn bị sẵn cho Phase multiplayer (iOS 14+ yêu cầu khai báo mạng LAN)
 plutil -replace NSLocalNetworkUsageDescription \
   -string "Kết nối mạng LAN để chơi co-op" "$APP/Info.plist"
 
 cd "$WORK"
-rm -f "$OLDPWD/$OUT"
-zip -qyr "$OLDPWD/$OUT" Payload
+rm -f "$OUT"
+zip -qyr "$OUT" Payload
 echo "Done: $OUT"
