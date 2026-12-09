@@ -7,8 +7,8 @@ void *__Znwm(unsigned long n) {
     return p;
 }
 
-void *__ZdlPv(void *p) { free(p); }
-void *__ZdlPvm(void *p, unsigned long) { free(p); }
+void __ZdlPv(void *p) { free(p); }
+void __ZdlPvm(void *p, unsigned long sz) { (void)sz; free(p); }
 
 int ___cxa_guard_acquire(long long *guard) { return *guard ? 0 : 1; }
 void ___cxa_guard_release(long long *guard) { *guard = 1; }
