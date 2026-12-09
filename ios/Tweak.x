@@ -40,7 +40,8 @@ static bool coop_hook(void *target, void *replacement, void **orig) {
 }
 #else
 static bool coop_hook(void *target, void *replacement, void **orig) {
-    return MSHookFunction(target, replacement, orig) == MS_STATUS_SUCCESS;
+    MSHookFunction(target, replacement, orig); // Theos substrate shim: trả void
+    return true;
 }
 #endif
 
