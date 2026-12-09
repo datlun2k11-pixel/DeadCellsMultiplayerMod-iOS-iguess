@@ -1,0 +1,9 @@
+Package: com.dat.deadcellscoop
+Name: DeadCellsCoop
+Version: 0.0.1
+Architecture: iphoneos-arm64
+Maintainer: dat
+Author: dat
+Section: Games
+Description: Minimal co-op tweak for Dead Cells (iOS)
+Depends: mobilesubstrate

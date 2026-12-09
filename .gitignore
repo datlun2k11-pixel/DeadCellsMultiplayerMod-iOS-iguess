@@ -19,3 +19,11 @@ GameControlAPI/
 FINAL_STATUS.txt
 REFACTORING_RESULTS.txt
 README_REFACTORING.txt
+
+# iOS tweak build
+ios/.theos/
+ios/packages/
+ios/out/
+ios/obj/
+*.ipa
+*.dylib

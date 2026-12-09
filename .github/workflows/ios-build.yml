@@ -1,0 +1,82 @@
+name: ios-build
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "URL IPA decrypted (release asset cua repo nay). Bo trong = chi build deb/dylib."
+        required: false
+        default: ""
+
+env:
+  THEOS: /home/runner/theos
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos
+        env:
+          THEOS: /home/runner/theos
+        run: |
+          sudo -E bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          sudo chown -R $(id -un):$(id -gn) /home/runner/theos
+
+      - name: Build .deb (jailbreak)
+        run: make package FINALPACKAGE=1
+
+      - name: Build standalone .dylib (TrollStore/sideload)
+        run: |
+          make clean
+          make COOP_MODE=standalone FINALPACKAGE=1
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp packages/*.deb out/ 2>/dev/null || true
+          cp "$(find .theos -name 'DeadCellsCoop.dylib' | head -1)" out/DeadCellsCoop.dylib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeadCellsCoop
+          path: ios/out/*
+
+  patch:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ipa_url != '' }}
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeadCellsCoop
+          path: out
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Download IPA
+        run: |
+          case "${{ inputs.ipa_url }}" in
+            https://github.com/*|https://objects.githubusercontent.com/*)
+              curl -fL -H "Authorization: Bearer ${{ github.token }}" -o game.ipa "${{ inputs.ipa_url }}" ;;
+            *)
+              curl -fL -o game.ipa "${{ inputs.ipa_url }}" ;;
+          esac
+
+      - name: Inject dylib into IPA
+        run: ios/scripts/patch_ipa.sh game.ipa out/DeadCellsCoop.dylib DeadCells-patched.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeadCells-patched-ipa
+          path: DeadCells-patched.ipa
