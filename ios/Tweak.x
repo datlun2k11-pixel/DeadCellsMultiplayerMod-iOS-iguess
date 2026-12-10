@@ -7,44 +7,37 @@
 #import <stdio.h>
 #import <string.h>
 
-#ifdef COOP_STANDALONE
-#import "dobby.h"
-#endif
-
-// substrate fallback
+// substrate resolved at runtime via RTLD_DEFAULT (LiveContainer bundles ElleKit/CydiaSubstrate)
 static void *g_substrate = NULL;
 typedef void (*ms_hook_fn_t)(void *, void *, void **);
 static ms_hook_fn_t g_ms_hook = NULL;
 static bool coop_have_substrate(void) {
     if (g_substrate) return g_ms_hook != NULL;
+    // LiveContainer loads ElleKit/CydiaSubstrate globally before tweaks
+    void *s = dlsym(RTLD_DEFAULT, "MSHookFunction");
+    if (s) { g_substrate = (void*)1; g_ms_hook = (ms_hook_fn_t)s; return true; }
+    // fallback: try dlopen paths (jailbreak)
     const char *cands[] = { "libsubstrate.dylib", "/var/jb/usr/lib/libsubstrate.dylib",
         "/var/jb/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate",
         "libellekit.dylib", "/var/jb/usr/lib/libellekit.dylib", NULL };
     for (int i = 0; cands[i]; i++) {
         void *h = dlopen(cands[i], RTLD_NOW | RTLD_GLOBAL);
         if (!h) continue;
-        void *s = dlsym(h, "MSHookFunction");
-        if (s) { g_substrate = h; g_ms_hook = (ms_hook_fn_t)s; return true; }
+        void *sym = dlsym(h, "MSHookFunction");
+        if (sym) { g_substrate = h; g_ms_hook = (ms_hook_fn_t)sym; return true; }
         dlclose(h);
     }
     return false;
 }
 
 static bool coop_hook(void *target, void *replacement, void **orig) {
-#ifdef COOP_STANDALONE
-    // try Dobby first (needs dynamic-codesigning entitlement)
-    dobby_set_options(false, NULL);
-    int r = DobbyHook(target, replacement, orig);
-    coop_logf("[coop] DobbyHook(%p) -> %d orig=%p\n", target, r, orig ? *orig : 0);
-    if (r == 0) return true;
-#endif
-    if (coop_have_substrate()) {
-        g_ms_hook(target, replacement, orig);
-        coop_logf("[coop] substrate hook @%p\n", target);
-        return true;
+    if (!coop_have_substrate()) {
+        coop_logf("[coop] no substrate (MSHookFunction not found) @%p\n", target);
+        return false;
     }
-    coop_logf("[coop] no hook backend available @%p\n", target);
-    return false;
+    g_ms_hook(target, replacement, orig);
+    coop_logf("[coop] hooked @%p (orig=%p)\n", target, orig ? *orig : 0);
+    return true;
 }
 
 // ==== RE offsets ====
@@ -75,18 +68,7 @@ static void coop_log(NSString *line) {
     coop_logf("%s\n", line.UTF8String);
 }
 
-#ifdef COOP_STANDALONE
-static int dummy_target(int x) { return x + 1; }
-static int dummy_replacement(int x) { return x + 1000; }
-static int (*orig_dummy)(int) = NULL;
-static void doSelfTest(void) {
-    dobby_set_options(false, NULL);
-    int r = DobbyHook((void*)dummy_target, (void*)dummy_replacement, (void**)&orig_dummy);
-    coop_logf("[coop] selftest DobbyHook -> %d, call=%d (expect 1001)\n", r, dummy_target(1));
-}
-#else
 static void doSelfTest(void) {}
-#endif
 static void (*orig_methodDispatcher)(void *self, void *args) = NULL;
 
 static NSMutableDictionary<NSString *, NSNumber *> *g_methodCounts = nil;
