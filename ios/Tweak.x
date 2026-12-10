@@ -122,6 +122,7 @@ static void hook_methodDispatcher(void *self, void *args) {
 }
 
 static void hookGameImage(void *mh, intptr_t slide) {
+    if (g_gameFound) return;
     g_gameSlide = slide;
     g_gameFound = true;
     // runtime addr = vmaddr + slide; mh (mach header) chính là vmaddr+slide
@@ -130,7 +131,35 @@ static void hookGameImage(void *mh, intptr_t slide) {
         coop_log([NSString stringWithFormat:@"[coop] hooked dispatcher @%p (offset 0x%lx)\n",
                   disp, (unsigned long)kMethodDispatcherOffset]);
     } else {
+        g_gameFound = false;
         coop_log([NSString stringWithFormat:@"[coop] hook FAILED @%p\n", disp]);
+    }
+}
+
+// basename(path) == "DeadCells" (chính xác, không phải DeadCellsCoop hay path khác)
+static bool isGameBinary(const char *path) {
+    if (!path) return false;
+    const char *base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+    return strncmp(base, "DeadCells", 9) == 0 && (base[9] == 0 || base[9] == '.');
+}
+
+static void gameAddImageCb(const struct mach_header *mh, intptr_t slide) {
+    if (g_gameFound) return;
+    const char *name = _dyld_get_image_name(0); // fallback; xác định lại bằng loop
+    // tìm image vừa thêm: quét ngắn — ổn vì callback hiếm
+    uint32_t n = _dyld_image_count();
+    for (uint32_t i = 0; i < n; i++) {
+        const char *p = _dyld_get_image_name(i);
+        if (isGameBinary(p) && _dyld_get_image_header(i) == (void *)mh) {
+            coop_log([NSString stringWithFormat:@"[coop] add-image %s base=%p slide=0x%lx\n",
+                      p, (void *)mh, (unsigned long)slide]);
+            uint32_t magic = *(uint32_t *)mh;
+            if (magic == MH_MAGIC_64 || magic == MH_CIGAM_64) {
+                hookGameImage((void *)mh, slide);
+            }
+            return;
+        }
     }
 }
 
@@ -143,7 +172,7 @@ static void hookGameImage(void *mh, intptr_t slide) {
               [NSDate date], n]);
     for (uint32_t i = 0; i < n; i++) {
         const char *name = _dyld_get_image_name(i);
-        if (!name || !strstr(name, "DeadCells")) continue;
+        if (!isGameBinary(name)) continue;
         void *base = (void *)_dyld_get_image_header(i);
         intptr_t slide = (intptr_t)_dyld_get_image_vmaddr_slide(i);
         coop_log([NSString stringWithFormat:@"[coop] image[%u] %s base=%p slide=0x%lx\n",
@@ -153,5 +182,10 @@ static void hookGameImage(void *mh, intptr_t slide) {
         if (magic == MH_MAGIC_64 || magic == MH_CIGAM_64) {
             hookGameImage(base, slide);
         }
+    }
+    if (!g_gameFound) {
+        // LiveContainer nạp tweak trước khi map game — chờ image game xuất hiện
+        coop_log(@"[coop] game not mapped yet, waiting via add-image callback\n");
+        _dyld_register_func_for_add_image(gameAddImageCb);
     }
 }
