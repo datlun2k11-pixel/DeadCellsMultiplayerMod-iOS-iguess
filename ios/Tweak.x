@@ -59,6 +59,7 @@ static int dummy_replacement(int x) { return x + 1000; }
 static int (*orig_dummy)(int) = NULL;
 
 static void doSelfTest(void) {
+    dobby_set_options(false, NULL);
     int r = DobbyHook((void*)dummy_target, (void*)dummy_replacement, (void**)&orig_dummy);
     coop_logf("[coop] selftest DobbyHook -> %d, call=%d (expect 1001)\n", r, dummy_target(1));
 }
@@ -68,8 +69,9 @@ static void doSelfTest(void) { }
 
 #ifdef COOP_STANDALONE
 static bool coop_hook(void *target, void *replacement, void **orig) {
+    dobby_set_options(false, NULL);
     int r = DobbyHook(target, replacement, orig);
-    coop_logf("[coop] DobbyHook(%p) -> %d orig=%p errno-ish\n", target, r, orig ? *orig : 0);
+    coop_logf("[coop] DobbyHook(%p) -> %d orig=%p\n", target, r, orig ? *orig : 0);
     return r == 0;
 }
 #else
