@@ -146,7 +146,6 @@ static bool isGameBinary(const char *path) {
 
 static void gameAddImageCb(const struct mach_header *mh, intptr_t slide) {
     if (g_gameFound) return;
-    const char *name = _dyld_get_image_name(0); // fallback; xác định lại bằng loop
     // tìm image vừa thêm: quét ngắn — ổn vì callback hiếm
     uint32_t n = _dyld_image_count();
     for (uint32_t i = 0; i < n; i++) {
