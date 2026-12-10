@@ -12,7 +12,9 @@ include $(THEOS)/makefiles/common.mk
 ifeq ($(COOP_MODE),standalone)
 LIBRARY_NAME := DeadCellsCoop
 DeadCellsCoop_FILES := Tweak.x
-DeadCellsCoop_CFLAGS := -fobjc-arc -DCOOP_STANDALONE
+DeadCellsCoop_CFLAGS := -fobjc-arc -DCOOP_STANDALONE -I$(PWD)/dobby
+DeadCellsCoop_LDFLAGS := -L$(PWD)/dobby
+DeadCellsCoop_LIBRARIES := dobby
 include $(THEOS_MAKE_PATH)/library.mk
 else
 TWEAK_NAME := DeadCellsCoop

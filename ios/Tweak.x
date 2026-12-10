@@ -7,21 +7,19 @@
 #import <stdio.h>
 #import <string.h>
 
-// substrate (MSHookFunction) — resolve at runtime so standalone works on jailbreak too
-static void *g_substrate = NULL;
-typedef int (*ms_hook_fn_t)(void *, void *, void **);
-static ms_hook_fn_t g_ms_hook = NULL;
+#ifdef COOP_STANDALONE
+#import "dobby.h"
+#endif
 
+// substrate fallback
+static void *g_substrate = NULL;
+typedef void (*ms_hook_fn_t)(void *, void *, void **);
+static ms_hook_fn_t g_ms_hook = NULL;
 static bool coop_have_substrate(void) {
     if (g_substrate) return g_ms_hook != NULL;
-    const char *cands[] = {
-        "libsubstrate.dylib",
-        "/var/jb/usr/lib/libsubstrate.dylib",
+    const char *cands[] = { "libsubstrate.dylib", "/var/jb/usr/lib/libsubstrate.dylib",
         "/var/jb/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate",
-        "libellekit.dylib",
-        "/var/jb/usr/lib/libellekit.dylib",
-        NULL
-    };
+        "libellekit.dylib", "/var/jb/usr/lib/libellekit.dylib", NULL };
     for (int i = 0; cands[i]; i++) {
         void *h = dlopen(cands[i], RTLD_NOW | RTLD_GLOBAL);
         if (!h) continue;
@@ -33,10 +31,20 @@ static bool coop_have_substrate(void) {
 }
 
 static bool coop_hook(void *target, void *replacement, void **orig) {
-    if (!coop_have_substrate()) return false;
-    // MSHookFunction signatures vary (void or int return); treat as void-returning
-    ((void(*)(void*,void*,void**))g_ms_hook)(target, replacement, orig);
-    return true;
+#ifdef COOP_STANDALONE
+    // try Dobby first (needs dynamic-codesigning entitlement)
+    dobby_set_options(false, NULL);
+    int r = DobbyHook(target, replacement, orig);
+    coop_logf("[coop] DobbyHook(%p) -> %d orig=%p\n", target, r, orig ? *orig : 0);
+    if (r == 0) return true;
+#endif
+    if (coop_have_substrate()) {
+        g_ms_hook(target, replacement, orig);
+        coop_logf("[coop] substrate hook @%p\n", target);
+        return true;
+    }
+    coop_logf("[coop] no hook backend available @%p\n", target);
+    return false;
 }
 
 // ==== RE offsets ====
@@ -67,7 +75,18 @@ static void coop_log(NSString *line) {
     coop_logf("%s\n", line.UTF8String);
 }
 
-// ==== dispatcher hook ====
+#ifdef COOP_STANDALONE
+static int dummy_target(int x) { return x + 1; }
+static int dummy_replacement(int x) { return x + 1000; }
+static int (*orig_dummy)(int) = NULL;
+static void doSelfTest(void) {
+    dobby_set_options(false, NULL);
+    int r = DobbyHook((void*)dummy_target, (void*)dummy_replacement, (void**)&orig_dummy);
+    coop_logf("[coop] selftest DobbyHook -> %d, call=%d (expect 1001)\n", r, dummy_target(1));
+}
+#else
+static void doSelfTest(void) {}
+#endif
 static void (*orig_methodDispatcher)(void *self, void *args) = NULL;
 
 static NSMutableDictionary<NSString *, NSNumber *> *g_methodCounts = nil;
@@ -159,6 +178,7 @@ static void gameAddImageCb(const struct mach_header *mh, intptr_t slide) {
 }
 
 %ctor {
+    doSelfTest();
     g_methodCounts = [NSMutableDictionary new];
     g_countQueue = dispatch_queue_create("coop.count", DISPATCH_QUEUE_SERIAL);
     uint32_t n = _dyld_image_count();

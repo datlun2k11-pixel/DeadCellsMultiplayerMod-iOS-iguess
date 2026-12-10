@@ -29,11 +29,16 @@ fi
   "@executable_path/Frameworks/$(basename "$DYLIB")" "$APP/$EXEC_NAME"
 
 # fake-sign (TrollStore chấp nhận ad-hoc; AltStore/Sideloadly sẽ re-sign lại)
+ENT="$(cd "$(dirname "$0")" && pwd)/entitlements.plist"
 sign_adhoc() {
   if command -v ldid >/dev/null 2>&1; then
-    ldid -S "$1"
+    ldid -Sentitlements.plist "$1" 2>/dev/null || ldid -S "$1"
   else
-    codesign -f -s - --preserve-metadata=entitlements,requirements "$1"
+    if [ -f "$ENT" ]; then
+      codesign -f -s - --entitlements "$ENT" "$1"
+    else
+      codesign -f -s - --preserve-metadata=entitlements,requirements "$1"
+    fi
   fi
 }
 sign_adhoc "$APP/Frameworks/$(basename "$DYLIB")"
