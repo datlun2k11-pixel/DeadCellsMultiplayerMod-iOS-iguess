@@ -52,11 +52,21 @@ static void coop_logf(const char *fmt, ...) {
     if (f) { fputs(msg, f); fclose(f); }
 }
 
-// ==== hooks ====
+// self-test Dobby
+static int dummy_target(int x) { return x + 1; }
+static int dummy_replacement(int x) { return x + 1000; }
+static int (*orig_dummy)(int) = NULL;
+
+static void doSelfTest(void) {
+    int r = DobbyHook((void*)dummy_target, (void*)dummy_replacement, (void**)&orig_dummy);
+    coop_logf("[coop] selftest DobbyHook -> %d, call=%d (expect 1001)\n", r, dummy_target(1));
+}
 
 #ifdef COOP_STANDALONE
 static bool coop_hook(void *target, void *replacement, void **orig) {
-    return DobbyHook(target, replacement, orig) == 0;
+    int r = DobbyHook(target, replacement, orig);
+    coop_logf("[coop] DobbyHook(%p) -> %d orig=%p errno-ish\n", target, r, orig ? *orig : 0);
+    return r == 0;
 }
 #else
 static bool coop_hook(void *target, void *replacement, void **orig) {
@@ -163,6 +173,7 @@ static void gameAddImageCb(const struct mach_header *mh, intptr_t slide) {
 }
 
 %ctor {
+    doSelfTest();
     g_methodCounts = [NSMutableDictionary new];
     g_countQueue = dispatch_queue_create("coop.count", DISPATCH_QUEUE_SERIAL);
     // quét toàn bộ images — khi chạy qua LiveContainer, image 0 là host, không phải game
