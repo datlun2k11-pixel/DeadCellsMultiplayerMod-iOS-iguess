@@ -181,5 +181,3 @@ static void gameAddImageCb(const struct mach_header *mh, intptr_t slide) {
         _dyld_register_func_for_add_image(gameAddImageCb);
     }
 }
-EOF
-echo written
