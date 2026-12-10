@@ -52,6 +52,7 @@ static void coop_logf(const char *fmt, ...) {
     if (f) { fputs(msg, f); fclose(f); }
 }
 
+#ifdef COOP_STANDALONE
 // self-test Dobby
 static int dummy_target(int x) { return x + 1; }
 static int dummy_replacement(int x) { return x + 1000; }
@@ -61,6 +62,9 @@ static void doSelfTest(void) {
     int r = DobbyHook((void*)dummy_target, (void*)dummy_replacement, (void**)&orig_dummy);
     coop_logf("[coop] selftest DobbyHook -> %d, call=%d (expect 1001)\n", r, dummy_target(1));
 }
+#else
+static void doSelfTest(void) { }
+#endif
 
 #ifdef COOP_STANDALONE
 static bool coop_hook(void *target, void *replacement, void **orig) {
